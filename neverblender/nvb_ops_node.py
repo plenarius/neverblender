@@ -1009,6 +1009,77 @@ class NVB_OT_util_nodes_tile(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class NVB_OT_util_shadowbox(bpy.types.Operator):
+    """Add an open-bottom box that casts shadows but is not rendered"""
+
+    bl_idname = 'nvb.util_shadowbox'
+    bl_label = "Add Shadowbox"
+    bl_options = {'UNDO'}
+
+    @staticmethod
+    def model_bounds(mdl_base):
+        """Bounds (min, max) of the model's rendered meshes in base space."""
+        objs = []
+        nvb_utils.get_children_recursive(mdl_base, objs)
+        base_mwi = mdl_base.matrix_world.inverted()
+        lo = mathutils.Vector((math.inf,) * 3)
+        hi = mathutils.Vector((-math.inf,) * 3)
+        for obj in objs:
+            if (obj.type != 'MESH' or not obj.nvb.render or
+                    obj.nvb.meshtype != nvb_def.Meshtype.TRIMESH or
+                    nvb_utils.is_wkm_base(obj.parent)):
+                continue
+            mat = base_mwi @ obj.matrix_world
+            for v in obj.data.vertices:
+                co = mat @ v.co
+                lo = mathutils.Vector(map(min, lo, co))
+                hi = mathutils.Vector(map(max, hi, co))
+        if lo.x > hi.x:
+            return None
+        return lo, hi
+
+    @classmethod
+    def poll(cls, context):
+        """Enable only if part of a model is selected."""
+        return nvb_utils.get_obj_mdl_base(context.object) is not None
+
+    def execute(self, context):
+        """Add a box around the model's rendered meshes."""
+        mdl_base = nvb_utils.get_obj_mdl_base(context.object)
+        # A model with no rendered mesh yet gets a 1 m box to resize
+        lo, hi = self.model_bounds(mdl_base) or (
+            mathutils.Vector((-0.5, -0.5, 0.0)),
+            mathutils.Vector((0.5, 0.5, 1.0)))
+        # Keep a degenerate (flat) model from giving a flat box
+        for i in range(3):
+            if hi[i] - lo[i] < 0.01:
+                lo[i] -= 0.005
+                hi[i] += 0.005
+        x0, y0, z0 = lo
+        x1, y1, z1 = hi
+        verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                 (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        # Counter-clockwise seen from outside; no floor face
+        faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+                 (4, 5, 6, 7)]
+        name = mdl_base.name + '_shadowbox'
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new(name, mesh)
+        mdl_base.users_collection[0].objects.link(obj)
+        obj.parent = mdl_base
+        obj.nvb.meshtype = nvb_def.Meshtype.TRIMESH
+        obj.nvb.render = False
+        obj.nvb.shadow = True
+        obj.nvb.smoothgroup = 'SEPR'
+        for sel in context.selected_objects:
+            sel.select_set(False)
+        obj.select_set(True)
+        context.view_layer.objects.active = obj
+        return {'FINISHED'}
+
+
 class NVB_OT_util_tileslicer(bpy.types.Operator):
     """Helper to slice objects into 10x10 tile"""
 

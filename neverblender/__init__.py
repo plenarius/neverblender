@@ -165,6 +165,7 @@ neverblender_classes = (
     nvb_ops_node.NVB_OT_util_nodes_pwk,
     nvb_ops_node.NVB_OT_util_nodes_dwk,
     nvb_ops_node.NVB_OT_util_nodes_tile,
+    nvb_ops_node.NVB_OT_util_shadowbox,
     nvb_ops_node.NVB_OT_util_tileslicer,
 
     nvb_ops_amt.NVB_OT_amt_apply_pose,
