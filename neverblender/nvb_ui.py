@@ -911,6 +911,12 @@ class NVB_PT_utils(bpy.types.Panel):
                 box.operator('nvb.util_nodes_tile', icon='QUESTION')
             layout.separator()
 
+            # Shadowbox Helper
+            box = layout.box()
+            box.label(text='Shadowbox Helper')
+            box.operator('nvb.util_shadowbox', icon='MESH_CUBE')
+            layout.separator()
+
             # Minimap Helper
             box = layout.box()
             box.label(text='Minimap Helper')
